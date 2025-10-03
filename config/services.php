@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'resume' => [
+    // paste ONLY the tunnel base, no trailing slash
+    'url' => env('RESUME_API_URL', 'http://127.0.0.1:8001'),
+],
+
+ 'matcher' => ['url' => env('MATCHER_BASE_URL', 'http://127.0.0.1:8012')],
+
 ];

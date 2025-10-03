@@ -1,51 +1,94 @@
 <!DOCTYPE html>
+
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'Overseas Placement Portal')</title>
+  <meta charset="utf-8">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>@yield('title','Overseas Placement Portal')</title>
 
-    {{-- ✅ Bootstrap CSS --}}
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  {{-- Bootstrap & Icons --}}
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
 
-    {{-- ✅ Optional: Global custom styles --}}
-    <style>
-        body {
-            background-color: #f8f9fa;
-            font-family: Arial, sans-serif;
-        }
-        .auth-wrapper {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            padding: 20px;
-        }
-        .auth-card {
-            background: #fff;
-            border-radius: 8px;
-            box-shadow: 0px 4px 12px rgba(0,0,0,0.1);
-            max-width: 100%;
-            width: 500px;
-            padding: 25px;
-        }
-    </style>
+  {{-- Modern auth styles (no Vite) --}}
+  <link rel="stylesheet" href="{{ asset('css/auth-modern.css') }}">
 
-    {{-- ✅ Allow child pages to push extra styles --}}
-    @stack('styles')
+  {{-- CSRF for AJAX --}}
+  <meta name="csrf-token" content="{{ csrf_token() }}">
 </head>
 <body>
-
-    <div class="auth-wrapper">
-        <div class="auth-card">
-            @yield('content')
-        </div>
+  <div class="auth-shell">
+    <div class="brandbar">
+      <div class="logo">
+        <span class="dot"></span>
+        Overseas Placement Portal
+      </div>
+      <div class="links">
+        <a href="#">Help</a>
+        <a href="#">Privacy</a>
+      </div>
     </div>
 
-    {{-- ✅ Bootstrap JS + Popper --}}
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <div class="auth-grid">
+      @yield('left')   {{-- optional left panel --}}
+      <div>@yield('content')</div>
+    </div>
+  </div>
 
-    {{-- ✅ Allow child pages to push extra JS --}}
-    @stack('scripts')
+  <script>
+  // App root, e.g. "http://3.6.59.182/overseas-placement/public"
+  const APP_ROOT = "{{ rtrim(url('/'), '/') }}";
+  const CSRF     = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+  // Use absolute URL as-is; otherwise prefix the app root
+  function absUrl(p) {
+    if (!p) return APP_ROOT;
+    const s = String(p);
+    if (/^https?:\/\//i.test(s)) return s;          // already absolute → don't prefix
+    return APP_ROOT + (s.startsWith('/') ? s : '/' + s);
+  }
+
+  // Centralized POST helper with CSRF + JSON handling
+  async function defaultFetch(path, { method = 'POST', body = null, headers = {} } = {}) {
+    const url = absUrl(path);
+    const res = await fetch(url, {
+      method,
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-CSRF-TOKEN': CSRF,
+        ...headers
+      },
+      body: body ? JSON.stringify(body) : null
+    });
+
+    // Robust parse (JSON or text)
+    const text = await res.text();
+    let data; try { data = text ? JSON.parse(text) : {}; } catch { data = { _raw: text }; }
+
+    if (!res.ok) {
+      const msg =
+        data?.message || data?.error ||
+        (res.status === 419 ? 'Session expired (CSRF). Refresh and try again.' :
+         res.status === 404 ? 'Endpoint not found (404).' :
+         res.status === 405 ? 'Method not allowed (405).' :
+         `HTTP ${res.status}`);
+      console.error('HTTP error', res.status, url, data);
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  // Expose to child views
+  window.APP_ROOT = APP_ROOT;
+  window.absUrl = absUrl;
+  window.defaultFetch = defaultFetch;
+</script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  @stack('scripts')
 </body>
 </html>

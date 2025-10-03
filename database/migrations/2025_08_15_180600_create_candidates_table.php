@@ -10,6 +10,7 @@ return new class extends Migration {
         Schema::create('candidates', function (Blueprint $table) {
             $table->id();
             $table->string('name');
+            
             $table->string('gender');
             $table->string('mobile_number');
             $table->string('whatsapp_number');

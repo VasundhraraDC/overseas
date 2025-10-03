@@ -23,20 +23,46 @@ class AadhaarController extends Controller
         $fullPath = storage_path('app/public/' . $path);
 
         $qrcode = new QrReader($fullPath);
-        $text = $qrcode->text();
+        $rawData = $qrcode->text();
 
         Storage::disk('public')->delete($path);
 
-        if (!$text) {
+        if (!$rawData) {
             return response()->json(['error' => 'QR not readable'], 422);
         }
 
-        $data = $this->parseAadhaarXmlString($text);
+        // Try decoding Aadhaar QR
+        $data = $this->decodeAadhaarData($rawData);
+
         if (!$data) {
-            return response()->json(['error' => 'Invalid Aadhaar data'], 422);
+            return response()->json(['error' => 'Invalid or unsupported Aadhaar QR'], 422);
         }
 
         return response()->json(['data' => $data]);
+    }
+
+    protected function decodeAadhaarData($rawData)
+    {
+        try {
+            // Case 1: XML QR (direct XML string)
+            if (strpos($rawData, '<') !== false) {
+                return $this->parseAadhaarXmlString($rawData);
+            }
+
+            // Case 2: Secure QR (Base45 + zlib compressed XML)
+            if (class_exists('\Base45\Base45')) {
+                $decoded = \Base45\Base45::decode($rawData);
+                $xmlText = @gzuncompress($decoded);
+
+                if ($xmlText && strpos($xmlText, '<') !== false) {
+                    return $this->parseAadhaarXmlString($xmlText);
+                }
+            }
+
+            return null;
+        } catch (\Exception $e) {
+            return null;
+        }
     }
 
     public function parseXml(Request $request)
@@ -68,8 +94,14 @@ class AadhaarController extends Controller
             $a[(string)$k] = (string)$v;
         }
 
+        // Split full name into first, middle, last
+        $fullName = $a['name'] ?? $a['full_name'] ?? null;
+        $parts = $fullName ? explode(" ", $fullName) : [];
+
         return [
-            'Name'  => $a['name'] ?? $a['full_name'] ?? null,
+            'First_Name'  => $parts[0] ?? null,
+            'Middle_Name' => count($parts) == 3 ? $parts[1] : null,
+            'Last_Name'   => count($parts) >= 2 ? $parts[count($parts) - 1] : null,
             'Gender' => $a['gender'] ?? null,
             'Date_of_Birth' => $a['dob'] ?? $a['yob'] ?? null,
             'Mobile_Number' => $a['phone'] ?? null,

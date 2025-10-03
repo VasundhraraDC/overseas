@@ -162,4 +162,9 @@ return [
         App\Providers\RouteServiceProvider::class, // ✅ required
     ],
 
+    // config/app.php
+'ai_base_url' => env('AI_BASE_URL', 'http://127.0.0.1:8001'),
+//'ai_base_url' => env('AI_BASE_URL', 'http://127.0.0.1:8001'),
+'ai_shared_key' => env('AI_SHARED_KEY'),
+
 ];

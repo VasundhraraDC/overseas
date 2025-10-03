@@ -10,7 +10,9 @@ class Candidate extends Model
     use HasFactory;
 
     protected $fillable = [
-        'name',
+        'first_name',
+        'middle_name',
+        'last_name',
         'gender',
         'mobile_number',
         'verified',   // ✅ add this
@@ -53,6 +55,8 @@ class Candidate extends Model
         'other_languages_certifications',
         'preferred_job_role',
         'additional_skills',
+
+        'profile_image',  // ✅ new
     ];
 
       // JWT required methods
